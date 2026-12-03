@@ -146,8 +146,8 @@ On a phone there is no band: the detail sheet stays and only the pill shows, as 
 `waiting` says why:
 
 - "Connecting…" before the first frame;
-- "No situations published in this environment" when the feed is `empty` — staging and
-  prod today;
+- "No situations published in this environment" when the feed is `empty`. (Measured
+  2026-12-03, dev, staging and prod all have situations.)
 - "No current situations to show" when the feed has delivered but nothing qualifies;
 - "Situations unavailable, retrying…" when the feed has failed and nothing is held.
 

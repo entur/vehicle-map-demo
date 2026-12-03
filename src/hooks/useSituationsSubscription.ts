@@ -45,7 +45,7 @@ const REOPEN_MS = 30_000;
 /**
  * How long to wait for the opening snapshot before concluding the environment
  * simply has no situations. The live feed delivers its first frame in well
- * under a second; staging and prod deliver nothing at all.
+ * under a second; an environment without any delivers nothing at all.
  */
 const EMPTY_AFTER_MS = 5000;
 
