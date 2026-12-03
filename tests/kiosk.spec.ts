@@ -19,23 +19,57 @@ test.describe("kiosk mode", () => {
     });
   });
 
-  test("hides the app's controls and switches to vehicles", async ({
+  test("tours situations from a link in situations mode", async ({ page }) => {
+    await page.goto("/?mode=situations&kiosk=20");
+    const vehicles = page.getByRole("button", {
+      name: "Vehicles",
+      exact: true,
+    });
+    await expect(page.getByRole("region", { name: "Kiosk" })).toBeVisible();
+    await expect(vehicles).toHaveCount(0);
+    await expect(page).toHaveURL(/mode=situations/);
+    await expect(page).toHaveURL(/kiosk=20/);
+  });
+
+  test("a fixed view runs in vehicles mode whatever the link says", async ({
+    page,
+  }) => {
+    await page.goto("/?mode=situations&kioskView=59.911,10.755,15,0,0");
+    await expect(page).toHaveURL(/mode=vehicles/, { timeout: 30000 });
+  });
+
+  test("a tour pauses on input and undoes the visitor's mode switch", async ({
     page,
   }) => {
     await page.goto("/?mode=situations&kiosk=20");
+    const touring = () =>
+      page.waitForFunction(
+        () => (window as unknown as KioskWindow).__kiosk?.phase === "touring",
+        null,
+        { timeout: 30000 },
+      );
+    const found = await touring().then(
+      () => true,
+      () => false,
+    );
+    test.skip(!found, "No situation to tour on dev");
 
-    const situations = page.getByRole("button", {
-      name: "Situations",
+    await page.keyboard.press("Shift");
+    await expect(page.getByText(/Kiosk paused/)).toBeVisible();
+    // The ordinary detail card, for what was on screen.
+    await expect(
+      page.getByRole("region", { name: "Selected situation" }),
+    ).toBeVisible();
+    const vehicles = page.getByRole("button", {
+      name: "Vehicles",
       exact: true,
     });
-    // The attribution renders with the map, so the app is up before the
-    // absence below is asserted.
-    await expect(page.locator(".maplibregl-ctrl-attrib")).toBeVisible();
-    await expect(situations).toHaveCount(0);
-    // Vehicles mode is forced at start, before the first pick.
-    await expect(page).toHaveURL(/mode=vehicles/, { timeout: 30000 });
-    // In vehicles mode the mode pill would otherwise always show.
-    await expect(situations).toHaveCount(0);
+    await vehicles.click({ force: true });
+    await expect(page).toHaveURL(/mode=vehicles/);
+
+    await expect(page).toHaveURL(/mode=situations/, { timeout: 20000 });
+    await expect(vehicles).toHaveCount(0);
+    await touring();
   });
 
   test("chases, pauses on input and restores its setup on resume", async ({
