@@ -1,4 +1,5 @@
 import type { Filter } from "../types.ts";
+import type { AppMode } from "./appMode.ts";
 import type { KioskSettings } from "./kioskSchedule.ts";
 import type { ViewDimension } from "./viewDimension.ts";
 import { FixedCamera, roundCamera } from "./fixedCamera.ts";
@@ -7,6 +8,8 @@ import { FixedCamera, roundCamera } from "./fixedCamera.ts";
 export const KIOSK_DWELL_CHOICES_MS = [
   60_000, 120_000, 180_000, 300_000, 600_000,
 ];
+/** "Time per situation" in the Kiosk tool; DEFAULT_TOUR_DWELL_MS is among them. */
+export const KIOSK_TOUR_DWELL_CHOICES_MS = [15_000, 30_000, 60_000, 120_000];
 /** "Resume after a touch" in the Kiosk tool; IDLE_MS is among them. */
 export const KIOSK_IDLE_CHOICES_MS = [30_000, 60_000, 120_000, 300_000];
 
@@ -55,10 +58,26 @@ export function kioskFilterSummary(
     : [{ label: "Vehicles", value: "All vehicles" }];
 }
 
+/** What a tour shows: the codespace alone narrows situations. */
+export function kioskTourSummary(
+  filter: Partial<Filter> | null | undefined,
+): KioskSummaryRow[] {
+  return filter?.codespaceId
+    ? [{ label: "Codespace", value: filter.codespaceId }]
+    : [{ label: "Situations", value: "All situations" }];
+}
+
+/** The kinds the Kiosk tool offers in each mode, the default first. */
+export const KIOSK_KINDS_BY_MODE: Record<AppMode, KioskSettings["kind"][]> = {
+  vehicles: ["chase", "fixed"],
+  situations: ["tour"],
+};
+
 /** What the Kiosk tool can run, with the names it shows for them. */
 export const KIOSK_KIND_LABELS: Record<KioskSettings["kind"], string> = {
   chase: "Chase vehicles",
   fixed: "Fixed view",
+  tour: "Tour situations",
 };
 
 /**

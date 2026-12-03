@@ -83,7 +83,7 @@ export function KioskPanel({
   // What Start and Copy link would run: a fixed view takes the map's camera
   // as it is now, so it is read at the click rather than kept in state.
   const draftSettings = (): KioskSettings | null => {
-    if (kind === "chase") return { kind, dwellMs, idleMs };
+    if (kind !== "fixed") return { kind, dwellMs, idleMs };
     const camera = readCamera();
     return camera && { kind, camera, dimension, idleMs };
   };
@@ -210,21 +210,32 @@ function sessionRows(session: KioskSession): KioskSummaryRow[] {
     label: "Resume after a touch",
     value: formatKioskDuration(session.idleMs),
   };
-  return session.kind === "chase"
-    ? [
+  switch (session.kind) {
+    case "chase":
+      return [
         {
           label: "Time per vehicle",
           value: formatKioskDuration(session.dwellMs),
         },
         idle,
-      ]
-    : [
+      ];
+    case "tour":
+      return [
+        {
+          label: "Time per situation",
+          value: formatKioskDuration(session.dwellMs),
+        },
+        idle,
+      ];
+    case "fixed":
+      return [
         {
           label: "View",
           value: formatFixedView(session.camera, session.dimension),
         },
         idle,
       ];
+  }
 }
 
 function KindSelect({

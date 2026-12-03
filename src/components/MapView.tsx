@@ -431,10 +431,20 @@ export function MapView({
         : kioskRun.kind === "fixed"
           ? fixedViewFilter
           : kioskFilter,
-      onStart: (settings) =>
-        settings.kind === "fixed"
-          ? startFixedView(settings.camera, settings.dimension, settings.idleMs)
-          : startKiosk(settings.dwellMs, settings.idleMs),
+      onStart: (settings) => {
+        switch (settings.kind) {
+          case "chase":
+            return startKiosk(settings.dwellMs, settings.idleMs);
+          case "fixed":
+            return startFixedView(
+              settings.camera,
+              settings.dimension,
+              settings.idleMs,
+            );
+          case "tour":
+            return;
+        }
+      },
       // Each ignores a run that is not its own.
       onStop: () => {
         stopKiosk();
