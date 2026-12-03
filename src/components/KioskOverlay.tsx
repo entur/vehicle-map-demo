@@ -1,12 +1,11 @@
-import { Box, IconButton, Typography } from "@mui/material";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import { Box, Typography } from "@mui/material";
 import { SEVERITY_SEVERE } from "../domain/dataColours.ts";
-import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Call, VehicleUpdate } from "../types.ts";
-import { FloatingCard } from "./FloatingCard.tsx";
+import { useNow } from "../hooks/useNow.ts";
+import { KioskBand } from "./KioskBand.tsx";
+import { KioskPausedPill, KioskPill } from "./KioskPill.tsx";
 import { VehicleIconCanvas } from "./VehicleIconCanvas.tsx";
 import { VEHICLE_ICON_URLS } from "./vehicleIconImages.ts";
-import { SURFACE_INSET } from "./theme.ts";
 import { vehicleIconName } from "../domain/vehicleIcons.ts";
 import { labelColoursFor } from "../domain/vehiclePaint.ts";
 import { KioskVehicle } from "../domain/kioskCandidates.ts";
@@ -15,12 +14,7 @@ import {
   FixedViewState,
   fixedViewResumesInMs,
 } from "../domain/kioskFixedView.ts";
-import {
-  KioskConfig,
-  KioskState,
-  formatCountdown,
-  kioskView,
-} from "../domain/kioskSchedule.ts";
+import { KioskConfig, KioskState, kioskView } from "../domain/kioskSchedule.ts";
 import {
   delayBucket,
   delayColour,
@@ -32,8 +26,6 @@ import {
 } from "./SelectedVehiclePanel/callTimes.ts";
 
 const CLOCK_MS = 1000;
-/** Clear space kept between the band's top edge and the chased vehicle. */
-const BAND_VEHICLE_GAP = 12;
 const ICON_SIZE = 56;
 /**
  * In place of the line code, which a third of the feed does not publish. The
@@ -103,6 +95,7 @@ export function KioskOverlay({
   }
   return (
     <KioskBand
+      height={BAND_HEIGHT}
       bottom={bottom}
       onCoveredChange={onCoveredChange}
       progress={view.kind === "chasing" ? view.progress : null}
@@ -123,99 +116,6 @@ export function KioskOverlay({
         </>
       )}
     </KioskBand>
-  );
-}
-
-function useNow(intervalMs: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
-function KioskBand({
-  bottom,
-  onCoveredChange,
-  progress,
-  pulsing,
-  children,
-}: {
-  bottom: number;
-  onCoveredChange: (px: number) => void;
-  progress: number | null;
-  pulsing: boolean;
-  children: ReactNode;
-}) {
-  // Reported like the HUD's, so MapBottomPadding — still the only writer of
-  // the bottom padding — centres the chase in the map above the band.
-  const ref = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const band = ref.current;
-    if (!band) return;
-    const report = () =>
-      onCoveredChange(Math.ceil(bottom + band.offsetHeight + BAND_VEHICLE_GAP));
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(band);
-    return () => {
-      observer.disconnect();
-      onCoveredChange(0);
-    };
-  }, [bottom, onCoveredChange]);
-
-  return (
-    <Box
-      ref={ref}
-      sx={{
-        position: "absolute",
-        left: SURFACE_INSET,
-        right: SURFACE_INSET,
-        bottom,
-        zIndex: 2,
-        pointerEvents: "none",
-      }}
-    >
-      <FloatingCard
-        role="region"
-        aria-label="Kiosk"
-        sx={{
-          position: "relative",
-          overflow: "hidden",
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          height: BAND_HEIGHT,
-          px: 3,
-          py: 2.5,
-          boxSizing: "border-box",
-        }}
-      >
-        {progress !== null && (
-          <Box
-            aria-hidden
-            sx={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              height: 3,
-              width: `${progress * 100}%`,
-              bgcolor: "text.secondary",
-              transition: "width 1s linear",
-              ...(pulsing && {
-                animation: "kiosk-pulse 1.6s ease-in-out infinite",
-                "@keyframes kiosk-pulse": {
-                  "0%, 100%": { opacity: 1 },
-                  "50%": { opacity: 0.35 },
-                },
-              }),
-            }}
-          />
-        )}
-        {children}
-      </FloatingCard>
-    </Box>
   );
 }
 
@@ -423,69 +323,4 @@ export function FixedViewKioskOverlay({
   const resumesInMs = fixedViewResumesInMs(state, now, idleMs);
   if (resumesInMs === null) return null;
   return <KioskPausedPill resumesInMs={resumesInMs} onResume={onResume} />;
-}
-
-/** Both kiosks' pill while a visitor has paused them; it cannot stop one. */
-function KioskPausedPill({
-  resumesInMs,
-  onResume,
-}: {
-  resumesInMs: number;
-  onResume: () => void;
-}) {
-  return (
-    <KioskPill
-      action={
-        <IconButton
-          size="small"
-          aria-label="Resume kiosk"
-          onClick={onResume}
-          sx={{ my: -0.5, mr: -1 }}
-        >
-          <PlayArrowIcon fontSize="small" />
-        </IconButton>
-      }
-    >
-      Kiosk paused · resumes in {formatCountdown(resumesInMs)}
-    </KioskPill>
-  );
-}
-
-function KioskPill({
-  children,
-  action,
-}: {
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <FloatingCard
-      role="status"
-      sx={{
-        position: "absolute",
-        top: SURFACE_INSET,
-        left: 0,
-        right: 0,
-        mx: "auto",
-        width: "fit-content",
-        maxWidth: `calc(100% - ${8 * SURFACE_INSET}px)`,
-        zIndex: 4,
-        px: 2,
-        py: 1,
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
-      }}
-    >
-      {/* Tabular figures, so the countdown does not move the button. */}
-      <Typography
-        variant="body2"
-        noWrap
-        sx={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        {children}
-      </Typography>
-      {action}
-    </FloatingCard>
-  );
 }
