@@ -183,7 +183,7 @@ export const otherMode = (mode: AppMode): AppMode =>
 /** The right-rail tools available in each mode, in display order. */
 const RIGHT_RAIL_TOOLS: Record<AppMode, RightContentType[]> = {
   vehicles: ["layers", "filtering", "info", "stoplight", "statistics", "kiosk"],
-  situations: ["layers", "filtering", "situations", "situationStats"],
+  situations: ["layers", "filtering", "situations", "situationStats", "kiosk"],
 };
 
 /** The right-rail tools available in `mode`, in the order they render. */

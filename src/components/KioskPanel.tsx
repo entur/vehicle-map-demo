@@ -17,6 +17,7 @@ import { RenderQualityControl } from "./RenderQualityControl.tsx";
 import { RenderQuality } from "../domain/renderQuality.ts";
 import {
   DEFAULT_DWELL_MS,
+  DEFAULT_TOUR_DWELL_MS,
   IDLE_MS,
   KioskSession,
   KioskSettings,
@@ -25,29 +26,42 @@ import {
 import {
   KIOSK_DWELL_CHOICES_MS,
   KIOSK_IDLE_CHOICES_MS,
+  KIOSK_KINDS_BY_MODE,
   KIOSK_KIND_LABELS,
+  KIOSK_TOUR_DWELL_CHOICES_MS,
   KioskSummaryRow,
   choiceOr,
   formatFixedView,
   formatKioskDuration,
   kioskFilterSummary,
+  kioskTourSummary,
 } from "../domain/kioskSettings.ts";
 
 /** How long "Link copied" or "Copy failed" replaces the button's text. */
 const COPY_FEEDBACK_MS = 2000;
 
+const KIND_INTRO: Record<KioskSettings["kind"], string> = {
+  chase:
+    "Chases one vehicle after another, for a wall screen. A touch pauses it.",
+  fixed:
+    "Holds the map's current view and shows every vehicle in it, for a wall screen. A touch pauses it.",
+  tour: "Shows one situation after another, for a wall screen. A touch pauses it.",
+};
+
 type CopyState = "idle" | "copied" | "failed";
 
 /**
  * The Kiosk tool: set up a kiosk run, start it, stop it, or copy a link that
- * starts one on a wall screen. A run either chases one vehicle after another
- * or holds the map's current view and shows every vehicle in it. The filter
+ * starts one on a wall screen. In vehicles mode a run either chases one
+ * vehicle after another or holds the map's current view and shows every
+ * vehicle in it; in situations mode it tours the situations. The filter
  * is shown, not edited — it stays the filter panel's, so the two cannot
  * contradict each other. Stop is only here: the paused pill a passer-by sees
  * can resume the kiosk but not end it.
  */
 export function KioskPanel({
   session,
+  mode,
   filter,
   onStart,
   onStop,
@@ -59,14 +73,24 @@ export function KioskPanel({
   quality: RenderQuality;
   setQuality: (quality: RenderQuality) => void;
 }) {
-  const [kind, setKind] = useState<KioskSettings["kind"]>(
-    () => session?.kind ?? "chase",
+  const kinds = KIOSK_KINDS_BY_MODE[mode];
+  const [chosenKind, setKind] = useState<KioskSettings["kind"]>(
+    () => session?.kind ?? kinds[0],
   );
+  // The mode can change while the panel is open.
+  const kind = kinds.includes(chosenKind) ? chosenKind : kinds[0];
   const [dwellMs, setDwellMs] = useState(() =>
     choiceOr(
       KIOSK_DWELL_CHOICES_MS,
       session?.kind === "chase" ? session.dwellMs : undefined,
       DEFAULT_DWELL_MS,
+    ),
+  );
+  const [tourDwellMs, setTourDwellMs] = useState(() =>
+    choiceOr(
+      KIOSK_TOUR_DWELL_CHOICES_MS,
+      session?.kind === "tour" ? session.dwellMs : undefined,
+      DEFAULT_TOUR_DWELL_MS,
     ),
   );
   const [idleMs, setIdleMs] = useState(() =>
@@ -83,7 +107,8 @@ export function KioskPanel({
   // What Start and Copy link would run: a fixed view takes the map's camera
   // as it is now, so it is read at the click rather than kept in state.
   const draftSettings = (): KioskSettings | null => {
-    if (kind !== "fixed") return { kind, dwellMs, idleMs };
+    if (kind === "chase") return { kind, dwellMs, idleMs };
+    if (kind === "tour") return { kind, dwellMs: tourDwellMs, idleMs };
     const camera = readCamera();
     return camera && { kind, camera, dimension, idleMs };
   };
@@ -120,22 +145,29 @@ export function KioskPanel({
       <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
         {session
           ? "A kiosk is running. After a touch it resumes by itself; Stop ends it."
-          : kind === "chase"
-            ? "Chases one vehicle after another, for a wall screen. A touch pauses it."
-            : "Holds the map's current view and shows every vehicle in it, for a wall screen. A touch pauses it."}
+          : KIND_INTRO[kind]}
       </Typography>
 
       {session ? (
         <SummaryRows rows={sessionRows(session)} />
       ) : (
         <Stack spacing={2}>
-          <KindSelect value={kind} onChange={setKind} />
+          {kinds.length > 1 && (
+            <KindSelect value={kind} kinds={kinds} onChange={setKind} />
+          )}
           {kind === "chase" ? (
             <DurationSelect
               label="Time per vehicle"
               value={dwellMs}
               choices={KIOSK_DWELL_CHOICES_MS}
               onChange={setDwellMs}
+            />
+          ) : kind === "tour" ? (
+            <DurationSelect
+              label="Time per situation"
+              value={tourDwellMs}
+              choices={KIOSK_TOUR_DWELL_CHOICES_MS}
+              onChange={setTourDwellMs}
             />
           ) : (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -159,7 +191,13 @@ export function KioskPanel({
       >
         {shownKind === "chase" ? "Chases" : "Shows"}
       </Typography>
-      <SummaryRows rows={kioskFilterSummary(filter)} />
+      <SummaryRows
+        rows={
+          shownKind === "tour"
+            ? kioskTourSummary(filter)
+            : kioskFilterSummary(filter)
+        }
+      />
       {!session && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           Set in the Filter panel.
@@ -240,9 +278,11 @@ function sessionRows(session: KioskSession): KioskSummaryRow[] {
 
 function KindSelect({
   value,
+  kinds,
   onChange,
 }: {
   value: KioskSettings["kind"];
+  kinds: KioskSettings["kind"][];
   onChange: (kind: KioskSettings["kind"]) => void;
 }) {
   const labelId = useId();
@@ -257,11 +297,9 @@ function KindSelect({
           onChange(event.target.value as KioskSettings["kind"])
         }
       >
-        {(
-          Object.entries(KIOSK_KIND_LABELS) as [KioskSettings["kind"], string][]
-        ).map(([kind, label]) => (
+        {kinds.map((kind) => (
           <MenuItem key={kind} value={kind}>
-            {label}
+            {KIOSK_KIND_LABELS[kind]}
           </MenuItem>
         ))}
       </Select>

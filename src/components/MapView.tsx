@@ -476,6 +476,7 @@ export function MapView({
   const kioskTool = useMemo<KioskTool>(
     () => ({
       session: kioskRun,
+      mode,
       // While a run exists, what it shows is its own setup, which a
       // visitor's filter change while it is paused does not alter.
       filter: !kioskRun
@@ -521,6 +522,7 @@ export function MapView({
     }),
     [
       kioskRun,
+      mode,
       kioskFilter,
       fixedViewFilter,
       tourFilter,

@@ -166,6 +166,26 @@ test.describe("kiosk mode", () => {
     await expect(page).not.toHaveURL(/kiosk=/);
   });
 
+  test("starts and stops a tour from the Kiosk tool", async ({ page }) => {
+    await page.goto("/?mode=situations");
+    const kiosk = page.getByRole("button", { name: "Kiosk", exact: true });
+    await kiosk.click();
+    const panel = page.getByRole("region", { name: "Kiosk" });
+    await expect(panel.getByText("All situations")).toBeVisible();
+    await expect(panel.getByLabel("Kind")).toHaveCount(0);
+
+    await panel.getByRole("button", { name: "Start" }).click();
+    await expect(page).toHaveURL(/[?&]kiosk=30(&|$)/);
+    await expect(page).toHaveURL(/mode=situations/);
+    await expect(kiosk).toHaveCount(0);
+
+    await page.keyboard.press("Shift");
+    await kiosk.click();
+    await panel.getByRole("button", { name: "Stop" }).click();
+    await expect(page).not.toHaveURL(/kiosk=/);
+    await expect(page).toHaveURL(/mode=situations/);
+  });
+
   test.describe("fixed view", () => {
     type MapWindow = KioskWindow & {
       __vehicleMap?: {
