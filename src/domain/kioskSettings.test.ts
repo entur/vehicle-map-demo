@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DWELL_MS, IDLE_MS } from "./kioskSchedule.ts";
+import {
+  DEFAULT_DWELL_MS,
+  DEFAULT_TOUR_DWELL_MS,
+  IDLE_MS,
+} from "./kioskSchedule.ts";
 import {
   KIOSK_DWELL_CHOICES_MS,
   KIOSK_IDLE_CHOICES_MS,
+  KIOSK_KINDS_BY_MODE,
+  KIOSK_TOUR_DWELL_CHOICES_MS,
   choiceOr,
   formatFixedView,
   formatKioskDuration,
   kioskFilterSummary,
+  kioskTourSummary,
 } from "./kioskSettings.ts";
 
 describe("kiosk choices", () => {
@@ -80,5 +87,24 @@ describe("formatFixedView", () => {
         "3d",
       ),
     ).toBe("59.911, 10.755 · zoom 17.5 · 3D");
+  });
+});
+
+describe("tour settings", () => {
+  it("offers a tour in situations mode only", () => {
+    expect(KIOSK_KINDS_BY_MODE).toEqual({
+      vehicles: ["chase", "fixed"],
+      situations: ["tour"],
+    });
+    expect(KIOSK_TOUR_DWELL_CHOICES_MS).toContain(DEFAULT_TOUR_DWELL_MS);
+  });
+
+  it("summarises a tour by codespace alone", () => {
+    expect(kioskTourSummary(null)).toEqual([
+      { label: "Situations", value: "All situations" },
+    ]);
+    expect(
+      kioskTourSummary({ codespaceId: "AAA", operatorRef: "AAA:Operator:1" }),
+    ).toEqual([{ label: "Codespace", value: "AAA" }]);
   });
 });

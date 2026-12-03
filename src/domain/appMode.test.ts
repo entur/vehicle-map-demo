@@ -180,6 +180,7 @@ describe("rightRailTools", () => {
       "filtering",
       "situations",
       "situationStats",
+      "kiosk",
     ]);
   });
 
@@ -196,10 +197,10 @@ describe("rightRailTools", () => {
     expect(rightRailTools("situations")).not.toContain("statistics");
   });
 
-  it("offers the kiosk in vehicles mode only, in the default width", () => {
-    // The kiosk chases vehicles; it has nothing to run in situations mode.
-    expect(rightRailTools("vehicles")).toContain("kiosk");
-    expect(rightRailTools("situations")).not.toContain("kiosk");
+  it("offers the kiosk in both modes, in the default width", () => {
+    for (const mode of APP_MODES) {
+      expect(rightRailTools(mode)).toContain("kiosk");
+    }
     expect(isWideTool("kiosk")).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import {
   selectedSituationFilter,
 } from "../domain/situationSelection.ts";
 import type { SituationFeatures } from "../domain/situationFeatures.ts";
+import { TOUR_FLIGHT_MS } from "../domain/kioskTour.ts";
 import { useSituations } from "../situations/SituationsContext.ts";
 import { SITUATION_LAYER_OPACITY } from "./mapStyle.ts";
 import { SituationPopup } from "./SituationsPanel/SituationPopup.tsx";
@@ -110,11 +111,23 @@ function useSetSourceData(sourceId: string, data: FeatureCollection) {
  * layers' `visibility` directly. The sources are kept fed either way — hiding
  * the layers must not disturb the panel — but the map is not flown to a
  * selection the user cannot see.
+ *
+ * `tour` is set while a kiosk tour runs. It selects situations like a person
+ * does, but its moves are often across the country, so they take longer, and
+ * they set the pitch, which a visitor may have left tilted. There is no popup
+ * during a tour: one a visitor left open is closed.
  */
-export function SituationLayers({ visible }: { visible: boolean }) {
+export function SituationLayers({
+  visible,
+  tour,
+}: {
+  visible: boolean;
+  tour: { pitch: number } | null;
+}) {
   const { features, selected, setSelected, codespaceId } = useSituations();
   const { current: mapRef } = useMap();
   const [popup, setPopup] = useState<PopupState | null>(null);
+  if (tour && popup) setPopup(null);
 
   const points: FeatureCollection = useMemo(
     () => ({ type: "FeatureCollection", features: features.pointFeatures }),
@@ -230,13 +243,22 @@ export function SituationLayers({ visible }: { visible: boolean }) {
   // user does with the view. Each time this *does* run, it reads `features`
   // from the same render's closure, which is already current — `features` does
   // not itself depend on `selected`, so there is no staleness to worry about.
+  // `tour` is read the same way: a tour pausing or resuming moves nothing by
+  // itself.
   useEffect(() => {
     if (!mapRef || !selected || !visible) return;
 
     const bounds = boundsFor(features, selected);
     if (!bounds) return;
 
-    mapRef.getMap().fitBounds(bounds, FIT_OPTIONS);
+    mapRef.getMap().fitBounds(bounds, {
+      ...FIT_OPTIONS,
+      ...(tour && {
+        duration: TOUR_FLIGHT_MS,
+        essential: true,
+        pitch: tour.pitch,
+      }),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, mapRef, visible]);
 

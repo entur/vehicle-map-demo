@@ -12,9 +12,12 @@ import {
   parseFixedCamera,
 } from "./fixedCamera.ts";
 import { ViewDimension, parseViewDimension } from "./viewDimension.ts";
+import { parseAppMode } from "./appMode.ts";
 
 /** Dwell when `?kiosk` has no usable value. */
 export const DEFAULT_DWELL_MS = 180_000;
+/** The same for a tour: time to read one situation, not to watch a drive. */
+export const DEFAULT_TOUR_DWELL_MS = 30_000;
 /** Time for the chase's exit ease (and any 2D switch) before the flight. */
 export const LEAVE_MS = 1_500;
 /** Lock on anyway if the flight's moveend never comes. */
@@ -40,12 +43,15 @@ export const INPUT_COALESCE_MS = 1_000;
 
 /**
  * `?kiosk=<seconds>` as a dwell in ms; null when kiosk mode is off. Anything
- * but a positive whole number of seconds means the default dwell.
+ * but a positive whole number of seconds means `defaultMs`.
  */
-export function parseKioskParam(search: string): number | null {
+export function parseKioskParam(
+  search: string,
+  defaultMs = DEFAULT_DWELL_MS,
+): number | null {
   const params = new URLSearchParams(search);
   if (!params.has("kiosk")) return null;
-  return secondsParam(params, "kiosk") ?? DEFAULT_DWELL_MS;
+  return secondsParam(params, "kiosk") ?? defaultMs;
 }
 
 /** A positive whole number of seconds as ms, or null for anything else. */
@@ -58,12 +64,15 @@ function secondsParam(params: URLSearchParams, key: string): number | null {
 export type KioskConfig = { dwellMs: number; idleMs: number };
 
 /**
- * What a kiosk run does: chase one vehicle after another (`?kiosk`), or hold
- * one view and show every vehicle in it (`?kioskView`). Both pause on input
- * and resume after `idleMs`.
+ * What a kiosk run does: chase one vehicle after another (`?kiosk`), show one
+ * situation after another (`?mode=situations&kiosk`), or hold one view and
+ * show every vehicle in it (`?kioskView`). All pause on input and resume
+ * after `idleMs`.
  */
-export type KioskSettings = ChaseKioskSettings | FixedKioskSettings;
+export type KioskSettings =
+  ChaseKioskSettings | TourKioskSettings | FixedKioskSettings;
 export type ChaseKioskSettings = { kind: "chase" } & KioskConfig;
+export type TourKioskSettings = { kind: "tour" } & KioskConfig;
 export type FixedKioskSettings = {
   kind: "fixed";
   idleMs: number;
@@ -84,8 +93,9 @@ export type KioskSession = KioskSettings & { id: number };
  *
  * `?kioskView=<lat>,<lon>,<zoom>,<pitch>,<bearing>` is a fixed view, in the
  * dimension `?view` names, and wins over `?kiosk` when a link has both; a
- * malformed one is ignored. `?kiosk=<seconds>` is a chase. `kioskIdle` is
- * read the same way for both: anything but a positive whole number of
+ * malformed one is ignored. `?kiosk=<seconds>` is a tour of the situations
+ * when `?mode` is situations, else a chase. `kioskIdle` is read the same way
+ * for all: anything but a positive whole number of
  * seconds, or none at all, means IDLE_MS.
  */
 export function parseKioskSettings(search: string): KioskSettings | null {
@@ -100,14 +110,22 @@ export function parseKioskSettings(search: string): KioskSettings | null {
       dimension: parseViewDimension(params.get("view")),
     };
   }
-  const dwellMs = parseKioskParam(search);
+  const kind =
+    parseAppMode(params.get("mode")) === "situations" ? "tour" : "chase";
+  const dwellMs = parseKioskParam(
+    search,
+    kind === "tour" ? DEFAULT_TOUR_DWELL_MS : DEFAULT_DWELL_MS,
+  );
   if (dwellMs === null) return null;
-  return { kind: "chase", dwellMs, idleMs };
+  return { kind, dwellMs, idleMs };
 }
 
 /**
  * `href` with the kiosk's keys set from `settings`, or all removed when it is
- * null: `kiosk` for a chase, `kioskView` for a fixed view, never both.
+ * null: `kiosk` for a chase or a tour, `kioskView` for a fixed view, never
+ * both. With settings, `mode` is set to the one their kind runs in, since it
+ * is what tells a tour from a chase and a visitor may have switched it;
+ * without, it is left alone.
  * `kioskIdle` is written only when it is not the default, so a plain link
  * stays `?kiosk=180`. `view` is left to `useViewDimensionQueryParam`, which
  * mirrors the dimension a fixed view restores. Every other key is left as it
@@ -121,8 +139,11 @@ export function withKioskParams(
   const url = new URL(href);
   const params = url.searchParams;
   const wanted: Record<string, string | null> = {
+    ...(settings && {
+      mode: settings.kind === "tour" ? "situations" : "vehicles",
+    }),
     kiosk:
-      settings?.kind === "chase"
+      settings?.kind === "chase" || settings?.kind === "tour"
         ? String(Math.round(settings.dwellMs / 1000))
         : null,
     kioskView:

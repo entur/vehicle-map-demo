@@ -11,6 +11,7 @@ import {
   ABSENT_GRACE_MS,
   ARRIVE_TIMEOUT_MS,
   DEFAULT_DWELL_MS,
+  DEFAULT_TOUR_DWELL_MS,
   IDLE_MS,
   INITIAL_KIOSK_STATE,
   KioskConfig,
@@ -197,6 +198,32 @@ describe("parseKioskSettings", () => {
     expect(parseKioskSettings("?kioskView=1,2")).toBeNull();
     expect(parseKioskSettings("?kioskView=1,2&kiosk=60")?.kind).toBe("chase");
   });
+
+  it("is a tour in situations mode, with its own default dwell", () => {
+    expect(
+      parseKioskSettings("?mode=situations&kiosk=45&kioskIdle=30"),
+    ).toEqual({ kind: "tour", dwellMs: 45_000, idleMs: 30_000 });
+    for (const raw of ["", "0", "abc"]) {
+      expect(parseKioskSettings(`?mode=situations&kiosk=${raw}`)).toEqual({
+        kind: "tour",
+        dwellMs: DEFAULT_TOUR_DWELL_MS,
+        idleMs: IDLE_MS,
+      });
+    }
+  });
+
+  it("is a chase in vehicles mode and in a mode it does not know", () => {
+    for (const mode of ["vehicles", "nonsense"]) {
+      expect(parseKioskSettings(`?mode=${mode}&kiosk=60`)?.kind).toBe("chase");
+    }
+  });
+
+  it("is a fixed view whatever the mode says", () => {
+    expect(
+      parseKioskSettings(`?mode=situations&kiosk=60&kioskView=${FIXED_PARAM}`)
+        ?.kind,
+    ).toBe("fixed");
+  });
 });
 
 describe("withKioskParams", () => {
@@ -265,6 +292,23 @@ describe("withKioskParams", () => {
     expect(
       withKioskParams(`${BASE}&kioskView=${FIXED_PARAM}&kioskIdle=30`, null),
     ).toBe(BASE);
+  });
+
+  it("writes the mode its kind runs in, whatever the visitor is in", () => {
+    const tour = { kind: "tour", dwellMs: 30_000, idleMs: IDLE_MS } as const;
+    expect(withKioskParams(BASE, tour)).toBe(
+      "https://example.test/?mode=situations&codespaceId=ATB&kiosk=30",
+    );
+    const chase = { kind: "chase", dwellMs: 60_000, idleMs: IDLE_MS } as const;
+    expect(
+      withKioskParams("https://example.test/?mode=situations", chase),
+    ).toBe("https://example.test/?mode=vehicles&kiosk=60");
+  });
+
+  it("leaves the mode alone without a session", () => {
+    expect(
+      withKioskParams("https://example.test/?mode=situations&kiosk=30", null),
+    ).toBe("https://example.test/?mode=situations");
   });
 });
 

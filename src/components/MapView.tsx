@@ -54,6 +54,10 @@ import {
 } from "../domain/kioskSchedule.ts";
 import { FixedViewKioskOverlay, KioskOverlay } from "./KioskOverlay.tsx";
 import { useFixedViewKiosk } from "../hooks/useFixedViewKiosk.ts";
+import { useTourKiosk } from "../hooks/useTourKiosk.ts";
+import { KioskTourOverlay } from "./KioskTourOverlay.tsx";
+import { partitionByMappability } from "../domain/situationFeatures.ts";
+import { EMPTY_SITUATION_FILTER } from "../domain/situationFilter.ts";
 import { roundCamera } from "../domain/fixedCamera.ts";
 import { vehicleKey } from "../domain/kioskCandidates.ts";
 import { callsFor } from "../domain/kioskJourney.ts";
@@ -62,7 +66,7 @@ import { SituationLayers } from "./SituationLayers.tsx";
 import { SituationDetailPanel } from "./SituationsPanel/SituationDetailPanel.tsx";
 import { AppMode } from "../domain/appMode.ts";
 import { ModeLayers } from "./ModeLayers.tsx";
-import { ViewDimension } from "../domain/viewDimension.ts";
+import { ViewDimension, cameraFor } from "../domain/viewDimension.ts";
 import { QUALITY_SETTINGS, RenderQuality } from "../domain/renderQuality.ts";
 import { RenderResolution } from "./RenderResolution.tsx";
 import { LabelFade } from "./LabelFade.tsx";
@@ -347,6 +351,19 @@ export function MapView({
     [showScheduleGhost, route, timetable],
   );
 
+  const {
+    feed: situationsFeed,
+    filtered: filteredSituations,
+    features: situationFeatures,
+    selected: selectedSituation,
+    setSelected: setSelectedSituation,
+    setFilter: setSituationFilter,
+  } = useSituations();
+  const mappedSituations = useMemo(
+    () => partitionByMappability(filteredSituations, situationFeatures).mapped,
+    [filteredSituations, situationFeatures],
+  );
+
   // Kiosk mode (`?kiosk=<seconds>`, `?kioskView=<camera>`, or Start in the
   // Kiosk tool): the kiosk drives the same selection and chase a person does,
   // through these, so everything that follows a chase — 3D, padding, route,
@@ -357,6 +374,8 @@ export function MapView({
     kioskSession.session?.kind === "chase" ? kioskSession.session : null;
   const fixedSession =
     kioskSession.session?.kind === "fixed" ? kioskSession.session : null;
+  const tourSession =
+    kioskSession.session?.kind === "tour" ? kioskSession.session : null;
   const beginChaseSession = useCallback(
     (dwellMs: number, idleMs: number) =>
       startSession({ kind: "chase", dwellMs, idleMs }),
@@ -408,6 +427,38 @@ export function MapView({
     },
     currentSetup: { mapViewOptions, showTransitNetwork },
   });
+  const tour = useTourKiosk({
+    session: tourSession,
+    beginSession: startSession,
+    endSession,
+    mapRef,
+    mapped: mappedSituations,
+    openedAt: situationsFeed.openedAt,
+    actions: {
+      leave: () => {
+        switchMode("situations");
+        setSelectedSituation(null);
+      },
+      select: setSelectedSituation,
+      restore: (setup) => {
+        switchMode("situations");
+        setCurrentFilter((prev) => restoredFilter(prev, setup.filter));
+        // With both off there would be nothing to point at.
+        setMapViewOptions({
+          ...setup.mapViewOptions,
+          showAffectedStops: true,
+          showAffectedLines: true,
+        });
+        setShowTransitNetwork(setup.showTransitNetwork);
+        // Not part of a link, so not part of a run either.
+        setSituationFilter(EMPTY_SITUATION_FILTER);
+        setSheetSnap("peek");
+        // After switchMode, which can itself return the map to 2D.
+        setViewDimension(setup.dimension);
+      },
+    },
+    currentSetup: { mapViewOptions, showTransitNetwork },
+  });
   // What the Kiosk tool shows and does. Memoised, so the memoised tool panel
   // skips the vehicle frames.
   const kioskRun = kioskSession.session;
@@ -421,24 +472,39 @@ export function MapView({
     start: startFixedView,
     stop: stopFixedView,
   } = fixedView;
+  const { setupFilter: tourFilter, start: startTour, stop: stopTour } = tour;
   const kioskTool = useMemo<KioskTool>(
     () => ({
       session: kioskRun,
+      mode,
       // While a run exists, what it shows is its own setup, which a
       // visitor's filter change while it is paused does not alter.
       filter: !kioskRun
         ? currentFilter
         : kioskRun.kind === "fixed"
           ? fixedViewFilter
-          : kioskFilter,
-      onStart: (settings) =>
-        settings.kind === "fixed"
-          ? startFixedView(settings.camera, settings.dimension, settings.idleMs)
-          : startKiosk(settings.dwellMs, settings.idleMs),
+          : kioskRun.kind === "tour"
+            ? tourFilter
+            : kioskFilter,
+      onStart: (settings) => {
+        switch (settings.kind) {
+          case "chase":
+            return startKiosk(settings.dwellMs, settings.idleMs);
+          case "fixed":
+            return startFixedView(
+              settings.camera,
+              settings.dimension,
+              settings.idleMs,
+            );
+          case "tour":
+            return startTour(settings.dwellMs, settings.idleMs);
+        }
+      },
       // Each ignores a run that is not its own.
       onStop: () => {
         stopKiosk();
         stopFixedView();
+        stopTour();
       },
       readCamera: () => {
         const map = mapRef.current;
@@ -456,13 +522,17 @@ export function MapView({
     }),
     [
       kioskRun,
+      mode,
       kioskFilter,
       fixedViewFilter,
+      tourFilter,
       currentFilter,
       startKiosk,
       stopKiosk,
       startFixedView,
       stopFixedView,
+      startTour,
+      stopTour,
       viewDimension,
     ],
   );
@@ -473,12 +543,14 @@ export function MapView({
   // A fixed view running and not paused holds its camera: see
   // ViewDimensionLayers.
   const fixedViewRunning = fixedView.state?.lastInputAt === null;
+  const tourRunning = tour.phase !== null && tour.phase.kind !== "paused";
   // Running and not paused: the app's own controls are hidden.
   const kioskRunning =
     (kiosk.state !== null && kiosk.state.phase.kind !== "paused") ||
-    fixedViewRunning;
-  // The band is the chasing kiosk's; a fixed view leaves the map whole.
-  const chaseKioskRunning = kioskRunning && !fixedViewRunning;
+    fixedViewRunning ||
+    tourRunning;
+  // A chase and a tour have a band; a fixed view leaves the map whole.
+  const bandKioskRunning = kioskRunning && !fixedViewRunning;
 
   // On a phone the detail panels are a bottom sheet. Its snap lives here rather
   // than in the sheet because the map is padded by its height too, and the
@@ -504,7 +576,6 @@ export function MapView({
         bottom: sheetBottomEdge,
       }
     : { kind: "card" };
-  const { selected: selectedSituation } = useSituations();
   const detailOpen =
     mode === "vehicles" ? selectedVehicle !== null : selectedSituation !== null;
   const sheetBottomInset =
@@ -521,7 +592,7 @@ export function MapView({
   // The kiosk's band hides the bottom of the map on a wide screen. Read only
   // while it is drawn, like the HUD's value.
   const [kioskBandCovered, setKioskBandCovered] = useState(0);
-  const kioskBand = chaseKioskRunning && !narrow;
+  const kioskBand = bandKioskRunning && !narrow;
   const mapBottomInset = kioskBand
     ? Math.max(chaseBottomInset, kioskBandCovered)
     : chaseBottomInset;
@@ -570,6 +641,14 @@ export function MapView({
   const kioskCalls = kioskTarget
     ? callsFor(timetable, kioskTarget.serviceJourneyId)
     : null;
+  const touredNumber =
+    tour.phase?.kind === "touring" ? tour.phase.situationNumber : null;
+  const touredSituation =
+    touredNumber === null
+      ? null
+      : (situationsFeed.situations.find(
+          (situation) => situation.situationNumber === touredNumber,
+        ) ?? null);
   return (
     <>
       <Map
@@ -710,6 +789,9 @@ export function MapView({
               mapViewOptions.showAffectedStops ||
               mapViewOptions.showAffectedLines
             }
+            tour={
+              tourRunning ? { pitch: cameraFor(viewDimension).pitch } : null
+            }
           />
         )}
       </Map>
@@ -737,12 +819,27 @@ export function MapView({
           }}
         />
       )}
-      {mode === "situations" && <SituationDetailPanel layout={detailLayout} />}
+      {mode === "situations" && !kioskBand && (
+        <SituationDetailPanel layout={detailLayout} />
+      )}
       {fixedView.state && (
         <FixedViewKioskOverlay
           state={fixedView.state}
           idleMs={fixedView.idleMs}
           onResume={fixedView.resume}
+        />
+      )}
+      {tour.phase && (
+        <KioskTourOverlay
+          phase={tour.phase}
+          config={tour.config}
+          situation={touredSituation}
+          status={situationsFeed.status}
+          held={situationsFeed.situations.length}
+          narrow={narrow}
+          bottom={sheetBottomEdge}
+          onCoveredChange={setKioskBandCovered}
+          onResume={tour.resume}
         />
       )}
       {kiosk.state && (

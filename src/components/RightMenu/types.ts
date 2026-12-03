@@ -4,6 +4,7 @@ import type {
   KioskSettings,
 } from "../../domain/kioskSchedule.ts";
 import type { FixedCamera } from "../../domain/fixedCamera.ts";
+import type { AppMode } from "../../domain/appMode.ts";
 import type { ViewDimension } from "../../domain/viewDimension.ts";
 
 export type RightContentType =
@@ -19,7 +20,9 @@ export type RightContentType =
 /** What the Kiosk tool shows and does; `MapView` owns the run. */
 export type KioskTool = {
   session: KioskSession | null;
-  /** What a run chases: the current filter, or the running one's own. */
+  /** Decides what kinds of run are offered. */
+  mode: AppMode;
+  /** What a run chases or shows: the current filter, or the running one's own. */
   filter: Partial<Filter> | null;
   onStart: (settings: KioskSettings) => void;
   onStop: () => void;
