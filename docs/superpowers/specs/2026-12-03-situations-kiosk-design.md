@@ -16,7 +16,7 @@ Non-goals: a data-quality screen (flags, `situationNumber`, version), showing af
 vehicles (only one feed runs at a time), a fixed view or an overview board for situations,
 severity/report-type facets in the link, a phone-specific layout.
 
-It has failed if it repeats one message over and over, shows situations that have ended, or
+It has failed if it shows situations that have ended, or
 shows a text without saying what it applies to.
 
 ## Approaches
@@ -62,31 +62,18 @@ Candidates, evaluated at every pick and never cached:
 - drawable: on the `mapped` side of `partitionByMappability`;
 - with text: a summary, or else a description, from `pickTranslation` **(call)**.
 
-Measured on dev 2026-12-03 with a script approximating these rules: 608 of 695 qualify. NSB
-and RUT are about 85% of them, they share only 225 distinct summaries (one occurs 45
-times), and only 4 rank above `normal`. So neither random order nor severity order works.
+**Each pick is random among the candidates** (the user's decision), every one as likely as the
+others. The one exception **(call)**: the situation just shown is not picked again while there
+is another, so the screen always changes.
 
-Pick rule, pure, and deterministic but for where a run starts:
-
-- The **headline** is the summary, or the description when there is no summary, as
-  `pickTranslation` gives it. The same string is the group key and what the band shows.
-- Candidates with the same codespace and headline form one **group**. Each group is
-  shown once per **round**; when every current group has been shown, a new round starts.
-- Codespaces take turns, in alphabetical order from the one shown last, skipping those with
-  nothing left in the round. A run starts at a random one (the user's decision), so a screen
-  that restarts does not always begin with the same codespace; a resume goes on in order. Situations without a codespace count as one codespace.
-- Within a codespace, the group whose newest member has the latest `creationTime` goes
-  first, so a new disruption is shown at that codespace's next turn. A missing time sorts last.
-- Within a group, the member shown longest ago, then the newest. Repeated messages thus
-  point at a different place each round.
-- Ties break on `situationNumber`. Entries for situations no longer in the feed are
-  dropped from the round's memory, but only while the feed is live and settled (below): a
-  feed that was closed and is refilling must not wipe it.
+An earlier version of this design showed each message once per round and let codespaces take
+turns. The user chose plain random instead. Its cost, measured on dev 2026-12-03: 608 of 695
+situations qualify, NSB and RUT have about 85% of them, and they share 225 distinct
+summaries (one occurs 45 times), so those two dominate a screen without a codespace filter
+and some messages repeat often.
 
 This chooses what to show next and nothing else. The map keeps drawing every situation in
 the codespace, deduplicated exactly as before.
-
-At 30 s, 225 groups take just under two hours.
 
 ## A run
 
@@ -103,7 +90,7 @@ fixed view's pair. `kioskSchedule.ts`'s phases are about vehicles and are not ex
   timer from the pick and includes the flight **(call)**; the machine gets no landing signal.
 - With a single candidate it stays selected and the dwell restarts; the camera does not move.
 - Input pauses it through `useKioskInput`. The idle period, or Resume on the pill, resumes
-  it with a fresh pick; the round's memory survives a pause.
+  it with a fresh pick.
 - A pause within the flight's duration of the pick stops the camera (`map.stop()`). The selection stays, so the
   visitor gets the ordinary detail card for what they were reading.
 
@@ -133,7 +120,7 @@ another. A visitor can only change the selection after their input has paused th
 ┌──────────────────────────────────────────────────────┐
 │ Line 81 · Bjørvika                 since 28 Aug 13:18 │
 │ Linje 81 stopper ikke på Bjørvika                     │
-│ Dette skyldes en hendelse.               RUT · 12/225 │
+│ Dette skyldes en hendelse.                        RUT │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -146,7 +133,7 @@ another. A visitor can only change the selection after their input has paused th
 - **Since** the start of the active period; omitted when there is none.
 - **Severity** only for `severe` and `verySevere`, in the existing severity colour. "normal"
   and "undefined" say nothing to a passer-by **(call)**.
-- The codespace id, and the position in the round: groups shown / groups in the round.
+- The codespace id.
 - The dwell as the same neutral progress line as the chase.
 
 `KioskBand` is reused with its fixed height as a parameter; a tour's is 152 px **(call)**.
@@ -201,7 +188,7 @@ summary shows the run's own setup filter, not the visitor's, as today.
 ## Testing
 
 - Unit tests for the pure parts: link parsing and writing in both modes, candidates (ended,
-  not started, no period), the pick rule (turns, groups, rounds, new arrivals, removals),
+  not started, no period), the pick rule,
   the state machine, band texts, the pruning rule.
 - `tests/kiosk.spec.ts`: a `?mode=situations&kiosk=20` link stays in situations mode, hides
   the controls and shows the band; input pauses; a visitor's switch to vehicles is undone

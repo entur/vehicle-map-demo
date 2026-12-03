@@ -1,10 +1,5 @@
 import { INPUT_COALESCE_MS, KioskConfig } from "./kioskSchedule.ts";
-import {
-  EMPTY_TOUR_MEMORY,
-  TourCandidate,
-  TourMemory,
-  pickNext,
-} from "./kioskTourCandidates.ts";
+import { pickNext } from "./kioskTourCandidates.ts";
 
 /**
  * How long after its first frame the situations feed counts as complete. It
@@ -28,23 +23,20 @@ export function isFeedSettled(openedAt: number | null, now: number): boolean {
  */
 export type TourPhase =
   | { kind: "waiting"; reason: "starting" | "noMatch" }
-  | {
-      kind: "touring";
-      situationNumber: string;
-      since: number;
-      /** Its place in the round: `position` of `total`. */
-      position: number;
-      total: number;
-    }
+  | { kind: "touring"; situationNumber: string; since: number }
   | { kind: "paused"; lastInputAt: number };
 
-export type TourState = { phase: TourPhase; memory: TourMemory };
+export type TourState = {
+  phase: TourPhase;
+  /** The last situation picked, kept through a pause. */
+  lastShown: string | null;
+};
 
 const STARTING: TourPhase = { kind: "waiting", reason: "starting" };
 
 export const INITIAL_TOUR_STATE: TourState = {
   phase: STARTING,
-  memory: EMPTY_TOUR_MEMORY,
+  lastShown: null,
 };
 
 export type TourEvent =
@@ -53,8 +45,9 @@ export type TourEvent =
       now: number;
       /** `isFeedSettled`: whether `candidates` can be trusted to be all. */
       settled: boolean;
-      candidates: TourCandidate[];
-      /** 0 to 1, for where the run starts. */
+      /** `tourCandidates`. */
+      candidates: string[];
+      /** In [0, 1), for the pick. */
       random: number;
     }
   /** A person touched the screen, the mouse or the keyboard. */
@@ -94,27 +87,25 @@ function tick(
   { now, settled, candidates, random }: Extract<TourEvent, { type: "tick" }>,
   config: KioskConfig,
 ): TourState {
-  const { phase, memory } = state;
+  const { phase, lastShown } = state;
   if (phase.kind === "paused") {
     return now - phase.lastInputAt >= config.idleMs
       ? { ...state, phase: STARTING }
       : state;
   }
-  // The memory is kept: a feed that is refilling has not lost what it lacks.
   if (!settled) return withWaiting(state, "starting");
   if (
     phase.kind === "touring" &&
     now - phase.since < config.dwellMs &&
-    candidates.some((c) => c.situationNumber === phase.situationNumber)
+    candidates.includes(phase.situationNumber)
   ) {
     return state;
   }
-  const pick = pickNext(candidates, memory, now, random);
-  if (!pick) return withWaiting(state, "noMatch");
-  const { situationNumber, position, total } = pick;
+  const situationNumber = pickNext(candidates, lastShown, random);
+  if (situationNumber === null) return withWaiting(state, "noMatch");
   return {
-    phase: { kind: "touring", situationNumber, since: now, position, total },
-    memory: pick.memory,
+    phase: { kind: "touring", situationNumber, since: now },
+    lastShown: situationNumber,
   };
 }
 

@@ -9,18 +9,8 @@ import {
 } from "./kioskTour.ts";
 
 const CONFIG = { dwellMs: 30_000, idleMs: 120_000 };
-const A = {
-  situationNumber: "a1",
-  codespaceId: "AAA",
-  headline: "x",
-  createdAt: 2,
-};
-const B = {
-  situationNumber: "b1",
-  codespaceId: "BBB",
-  headline: "y",
-  createdAt: 1,
-};
+const A = "a1";
+const B = "b1";
 const tick = (now: number, candidates = [A, B], settled = true): TourEvent => ({
   type: "tick",
   now,
@@ -43,8 +33,6 @@ it("waits for a settled feed, then picks", () => {
     kind: "touring",
     situationNumber: "a1",
     since: 0,
-    position: 1,
-    total: 2,
   });
   expect(run([tick(0, [])]).phase).toEqual({
     kind: "waiting",
@@ -52,7 +40,7 @@ it("waits for a settled feed, then picks", () => {
   });
 });
 
-it("starts where the tick's random number points", () => {
+it("picks what the tick's random number points at", () => {
   const event = { ...tick(0), random: 0.9 } as TourEvent;
   expect(run([event]).phase).toMatchObject({ situationNumber: "b1" });
 });
@@ -106,7 +94,7 @@ it("ignores resume when not paused", () => {
   expect(run([{ type: "resume", now: 1 }], first)).toBe(first);
 });
 
-it("keeps its memory while the feed refills", () => {
+it("does not come back from a visitor to the one it left", () => {
   const resumed = run([
     tick(0),
     { type: "input", now: 1_000 },
@@ -115,7 +103,7 @@ it("keeps its memory while the feed refills", () => {
     tick(4_000, [A], false),
     tick(5_000),
   ]);
-  expect(resumed.phase).toMatchObject({ situationNumber: "b1", position: 2 });
+  expect(resumed.phase).toMatchObject({ situationNumber: "b1" });
 });
 
 describe("tourEffectsOf", () => {
@@ -123,8 +111,6 @@ describe("tourEffectsOf", () => {
     kind: "touring",
     situationNumber,
     since,
-    position: 1,
-    total: 2,
   });
   const waiting: TourPhase = { kind: "waiting", reason: "starting" };
   const pausedAt = (lastInputAt: number): TourPhase => ({

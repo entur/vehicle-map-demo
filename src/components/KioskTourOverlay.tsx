@@ -84,11 +84,7 @@ export function KioskTourOverlay({
     >
       {waiting && <Typography variant="h5">{waiting}</Typography>}
       {phase.kind === "touring" && situation && (
-        <SituationCaption
-          situation={situation}
-          now={now}
-          place={`${phase.position}/${phase.total}`}
-        />
+        <SituationCaption situation={situation} now={now} />
       )}
     </KioskBand>
   );
@@ -97,11 +93,9 @@ export function KioskTourOverlay({
 function SituationCaption({
   situation,
   now,
-  place,
 }: {
   situation: NationalSituation;
   now: number;
-  place: string;
 }) {
   const text = tourText(situation, now);
   return (
@@ -135,7 +129,6 @@ function SituationCaption({
           flexShrink: 0,
           textAlign: "right",
           color: "text.secondary",
-          fontVariantNumeric: "tabular-nums",
         }}
       >
         {text.severity && (
@@ -144,7 +137,7 @@ function SituationCaption({
           </Box>
         )}
         {text.sinceMs !== null && <Box>since {formatSince(text.sinceMs)}</Box>}
-        <Box>{[text.codespaceId, place].filter(Boolean).join(" · ")}</Box>
+        {text.codespaceId && <Box>{text.codespaceId}</Box>}
       </Box>
     </>
   );

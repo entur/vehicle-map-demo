@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-03-situations-kiosk-design.md`
 
+> **Changed after execution:** the user chose a plain random pick over Task 2's rounds and turns. `TourMemory`, `TourPick` and the position in the round are gone; the spec and the code are current, Tasks 2, 3 and 6 below are not.
+
 ## Global Constraints
 
 - Local imports carry the explicit `.ts`/`.tsx` extension. ESM only.
