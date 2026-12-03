@@ -54,6 +54,8 @@ export type TourEvent =
       /** `isFeedSettled`: whether `candidates` can be trusted to be all. */
       settled: boolean;
       candidates: TourCandidate[];
+      /** 0 to 1, for where the run starts. */
+      random: number;
     }
   /** A person touched the screen, the mouse or the keyboard. */
   | { type: "input"; now: number }
@@ -89,7 +91,7 @@ export function tourStep(
 
 function tick(
   state: TourState,
-  { now, settled, candidates }: Extract<TourEvent, { type: "tick" }>,
+  { now, settled, candidates, random }: Extract<TourEvent, { type: "tick" }>,
   config: KioskConfig,
 ): TourState {
   const { phase, memory } = state;
@@ -107,7 +109,7 @@ function tick(
   ) {
     return state;
   }
-  const pick = pickNext(candidates, memory, now);
+  const pick = pickNext(candidates, memory, now, random);
   if (!pick) return withWaiting(state, "noMatch");
   const { situationNumber, position, total } = pick;
   return {

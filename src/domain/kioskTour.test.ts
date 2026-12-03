@@ -26,6 +26,7 @@ const tick = (now: number, candidates = [A, B], settled = true): TourEvent => ({
   now,
   settled,
   candidates,
+  random: 0,
 });
 const run = (events: TourEvent[], from = INITIAL_TOUR_STATE) =>
   events.reduce((state, event) => tourStep(state, event, CONFIG), from);
@@ -49,6 +50,11 @@ it("waits for a settled feed, then picks", () => {
     kind: "waiting",
     reason: "noMatch",
   });
+});
+
+it("starts where the tick's random number points", () => {
+  const event = { ...tick(0), random: 0.9 } as TourEvent;
+  expect(run([event]).phase).toMatchObject({ situationNumber: "b1" });
 });
 
 it("moves on after the dwell", () => {

@@ -56,14 +56,14 @@ describe("pickNext", () => {
   function tour(candidates: TourCandidate[], count: number) {
     let memory = EMPTY_TOUR_MEMORY;
     return Array.from({ length: count }, (_, i) => {
-      const pick = pickNext(candidates, memory, i)!;
+      const pick = pickNext(candidates, memory, i, 0)!;
       memory = pick.memory;
       return pick.situationNumber;
     });
   }
 
   it("is null with nothing to show", () => {
-    expect(pickNext([], EMPTY_TOUR_MEMORY, NOW)).toBeNull();
+    expect(pickNext([], EMPTY_TOUR_MEMORY, NOW, 0)).toBeNull();
   });
 
   it("takes turns between codespaces, then finishes the larger one", () => {
@@ -78,6 +78,24 @@ describe("pickNext", () => {
         4,
       ),
     ).toEqual(["a1", "b1", "a2", "a3"]);
+  });
+
+  it("starts at a random codespace, then goes on in order", () => {
+    const three = [
+      c("a1", "AAA", "x"),
+      c("b1", "BBB", "x"),
+      c("c1", "CCC", "x"),
+    ];
+    const startAt = (random: number) =>
+      pickNext(three, EMPTY_TOUR_MEMORY, 0, random)!;
+    expect(startAt(0).situationNumber).toBe("a1");
+    expect(startAt(0.5).situationNumber).toBe("b1");
+    expect(startAt(0.999).situationNumber).toBe("c1");
+    // Only the start is random.
+    const second = pickNext(three, startAt(0.5).memory, 1, 0)!;
+    expect(second.situationNumber).toBe("c1");
+    const third = pickNext(three, second.memory, 2, 0.5)!;
+    expect(third.situationNumber).toBe("a1");
   });
 
   it("shows a repeated message once a round, at a new place each round", () => {
@@ -105,8 +123,13 @@ describe("pickNext", () => {
 
   it("shows a new arrival at its codespace's next turn, in the same round", () => {
     const old = [c("a1", "AAA", "x", 2), c("a2", "AAA", "y", 1)];
-    const first = pickNext(old, EMPTY_TOUR_MEMORY, 0)!;
-    const second = pickNext([...old, c("a9", "AAA", "z", 9)], first.memory, 1)!;
+    const first = pickNext(old, EMPTY_TOUR_MEMORY, 0, 0)!;
+    const second = pickNext(
+      [...old, c("a9", "AAA", "z", 9)],
+      first.memory,
+      1,
+      0,
+    )!;
     expect(second).toMatchObject({
       situationNumber: "a9",
       position: 2,
@@ -115,8 +138,8 @@ describe("pickNext", () => {
   });
 
   it("starts a new round at position 1 and forgets what is gone", () => {
-    const first = pickNext([c("a1", "AAA", "x")], EMPTY_TOUR_MEMORY, 0)!;
-    const next = pickNext([c("b1", "BBB", "y")], first.memory, 1)!;
+    const first = pickNext([c("a1", "AAA", "x")], EMPTY_TOUR_MEMORY, 0, 0)!;
+    const next = pickNext([c("b1", "BBB", "y")], first.memory, 1, 0)!;
     expect(next).toMatchObject({ position: 1, total: 1 });
     expect(Object.keys(next.memory.lastShownAt)).toEqual(["b1"]);
   });

@@ -182,6 +182,7 @@ export function useTourKiosk({
           setup.filter.codespaceId ?? null,
           now,
         ),
+        random: Math.random(),
       });
     }, TICK_MS);
     return () => window.clearInterval(id);

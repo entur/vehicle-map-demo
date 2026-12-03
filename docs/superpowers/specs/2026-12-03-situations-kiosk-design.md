@@ -66,14 +66,15 @@ Measured on dev 2026-12-03 with a script approximating these rules: 608 of 695 q
 and RUT are about 85% of them, they share only 225 distinct summaries (one occurs 45
 times), and only 4 rank above `normal`. So neither random order nor severity order works.
 
-Pick rule, pure and deterministic:
+Pick rule, pure, and deterministic but for where a run starts:
 
 - The **headline** is the summary, or the description when there is no summary, as
   `pickTranslation` gives it. The same string is the group key and what the band shows.
 - Candidates with the same codespace and headline form one **group**. Each group is
   shown once per **round**; when every current group has been shown, a new round starts.
 - Codespaces take turns, in alphabetical order from the one shown last, skipping those with
-  nothing left in the round. Situations without a codespace count as one codespace.
+  nothing left in the round. A run starts at a random one (the user's decision), so a screen
+  that restarts does not always begin with the same codespace; a resume goes on in order. Situations without a codespace count as one codespace.
 - Within a codespace, the group whose newest member has the latest `creationTime` goes
   first, so a new disruption is shown at that codespace's next turn. A missing time sorts last.
 - Within a group, the member shown longest ago, then the newest. Repeated messages thus

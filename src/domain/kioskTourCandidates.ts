@@ -114,13 +114,15 @@ function newestFirst(a: TourCandidate, b: TourCandidate): number {
  * repeat a handful of messages ("take the next train") on many situations,
  * and hardly any severity ranks above normal. So situations of one codespace
  * with one headline are a group, shown once a round, and codespaces take
- * turns. This decides what the tour shows next and nothing else; the map
+ * turns. Only where a run starts is random (`random`, 0 to 1), so a screen
+ * that restarts often does not always show the same codespace. This decides what the tour shows next and nothing else; the map
  * still draws every situation.
  */
 export function pickNext(
   candidates: TourCandidate[],
   memory: TourMemory,
   now: number,
+  random: number,
 ): TourPick | null {
   if (candidates.length === 0) return null;
 
@@ -145,7 +147,9 @@ export function pickNext(
   ].sort();
   const last = memory.lastCodespace;
   const codespace =
-    codespaces.find((id) => last === null || id > last) ?? codespaces[0];
+    last === null
+      ? codespaces[Math.floor(random * codespaces.length)]
+      : (codespaces.find((id) => id > last) ?? codespaces[0]);
 
   const [key, group] = left.find(([, g]) => codespaceOf(g) === codespace)!;
   // The member shown longest ago, so a repeated message points at a different
