@@ -143,11 +143,12 @@ function SituationCaption({
   );
 }
 
-/** "28 Aug, 13:18". */
+/** "28 Aug 2026, 13:18": with the year, as some have been open for more than one. */
 function formatSince(ms: number): string {
   return new Date(ms).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });

@@ -118,7 +118,7 @@ another. A visitor can only change the selection after their input has paused th
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│ Line 81 · Bjørvika                 since 28 Aug 13:18 │
+│ Line 81 · Bjørvika           since 28 Aug 2026, 13:18 │
 │ Linje 81 stopper ikke på Bjørvika                     │
 │ Dette skyldes en hendelse.                        RUT │
 └──────────────────────────────────────────────────────┘
@@ -130,7 +130,7 @@ another. A visitor can only change the selection after their input has paused th
 - **Headline**: as defined above, one line. **Body**: the description, or else the advice, at
   most two lines; whichever is used must not be `isRedundant` against the headline. Both clamp with an ellipsis (descriptions
   reach 692 characters); nothing scrolls.
-- **Since** the start of the active period; omitted when there is none.
+- **Since** the start of the active period, with the year; omitted when there is none.
 - **Severity** only for `severe` and `verySevere`, in the existing severity colour. "normal"
   and "undefined" say nothing to a passer-by **(call)**.
 - The codespace id.
