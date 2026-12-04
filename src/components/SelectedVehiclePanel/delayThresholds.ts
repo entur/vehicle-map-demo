@@ -25,9 +25,10 @@ export function delayColour(bucket: DelayBucket): string {
   }
 }
 
+/** Unsigned: the word gives the direction, and "-3 min early" reads as late. */
 export function formatDelay(delaySeconds: number): string {
   const bucket = delayBucket(delaySeconds);
   if (bucket === "ontime") return "On time";
   const minutes = Math.round(Math.abs(delaySeconds) / 60);
-  return bucket === "late" ? `+${minutes} min late` : `-${minutes} min early`;
+  return `${minutes} min ${bucket}`;
 }
