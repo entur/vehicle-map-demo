@@ -98,6 +98,7 @@ import {
 } from "../domain/bottomSheet.ts";
 import { useViewportHeight } from "../hooks/useViewportHeight.ts";
 import { useSituations } from "../situations/SituationsContext.ts";
+import { Replay } from "../domain/replay.ts";
 
 setWorkerUrl(workerUrl);
 
@@ -117,6 +118,8 @@ type MapViewProps = {
   currentFilter: Filter | null;
   mapViewOptions: MapViewOptions;
   setMapViewOptions: (mapViewOptions: MapViewOptions) => void;
+  replay: Replay | null;
+  setReplay: (replay: Replay | null) => void;
 };
 
 /** The gap the weather card keeps above the sheet, the HUD or the band. */
@@ -153,6 +156,8 @@ export function MapView({
   currentFilter,
   mapViewOptions,
   setMapViewOptions,
+  replay,
+  setReplay,
 }: MapViewProps) {
   const qualitySettings = QUALITY_SETTINGS[quality];
   const { colorScheme } = useColorScheme();
@@ -713,6 +718,8 @@ export function MapView({
             quality={quality}
             setQuality={setQuality}
             kiosk={kioskTool}
+            replay={replay}
+            setReplay={setReplay}
           />
         )}
         <MapBottomPadding bottom={mapBottomInset} keepInView={keepInView} />

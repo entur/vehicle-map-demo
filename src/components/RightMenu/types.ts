@@ -15,6 +15,7 @@ export type RightContentType =
   | "statistics"
   | "situations"
   | "situationStats"
+  | "replay"
   | "kiosk";
 
 /** What the Kiosk tool shows and does; `MapView` owns the run. */

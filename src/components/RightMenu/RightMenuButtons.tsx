@@ -7,8 +7,8 @@ import BarChartIcon from "@mui/icons-material/BarChart";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import TvIcon from "@mui/icons-material/Tv";
+import HistoryIcon from "@mui/icons-material/History";
 import { memo, ReactElement } from "react";
-import { AppMode, rightRailTools } from "../../domain/appMode.ts";
 import { FloatingCard } from "../FloatingCard.tsx";
 import { RightContentType } from "./types.ts";
 import { TOOL_LABELS } from "./toolLabels.ts";
@@ -21,17 +21,19 @@ const ICONS: Record<RightContentType, ReactElement> = {
   statistics: <BarChartIcon fontSize="small" />,
   situations: <WarningAmberIcon fontSize="small" />,
   situationStats: <AssessmentIcon fontSize="small" />,
+  replay: <HistoryIcon fontSize="small" />,
   kiosk: <TvIcon fontSize="small" />,
 };
 
 type RightMenuButtonsProps = {
-  mode: AppMode;
+  /** `rightRailTools`, in order. */
+  tools: RightContentType[];
   activeContent: RightContentType | null;
   setActiveContent: (contentType: RightContentType | null) => void;
 };
 
 export const RightMenuButtons = memo(function RightMenuButtons({
-  mode,
+  tools,
   activeContent,
   setActiveContent,
 }: RightMenuButtonsProps) {
@@ -47,7 +49,7 @@ export const RightMenuButtons = memo(function RightMenuButtons({
         flexShrink: 0,
       }}
     >
-      {rightRailTools(mode).map((content) => {
+      {tools.map((content) => {
         const label = TOOL_LABELS[content];
         const active = activeContent === content;
         return (

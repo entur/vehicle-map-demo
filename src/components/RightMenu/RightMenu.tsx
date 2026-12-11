@@ -12,6 +12,9 @@ import { IntervalRecords } from "../../domain/updateIntervals.ts";
 import { AppMode, isWideTool, rightRailTools } from "../../domain/appMode.ts";
 import { ViewDimension } from "../../domain/viewDimension.ts";
 import { RenderQuality } from "../../domain/renderQuality.ts";
+import { Replay } from "../../domain/replay.ts";
+import { ReplayPill } from "../ReplayPanel.tsx";
+import { useConfig } from "../../config/ConfigContext.ts";
 
 const NO_DATA: VehicleUpdate[] = [];
 
@@ -36,6 +39,8 @@ interface RightMenuProps {
   data: VehicleUpdate[];
   updateIntervals: IntervalRecords;
   kiosk: KioskTool;
+  replay: Replay | null;
+  setReplay: (replay: Replay | null) => void;
 }
 
 export const RightMenu = ({
@@ -59,11 +64,17 @@ export const RightMenu = ({
   data,
   updateIntervals,
   kiosk,
+  replay,
+  setReplay,
 }: RightMenuProps) => {
   const [activeContent, setActiveContent] = useState<RightContentType | null>(
     null,
   );
   const [prevMode, setPrevMode] = useState(mode);
+  const tools = rightRailTools(
+    mode,
+    useConfig()["vehicle-replay-subscriptions-endpoint"] !== "",
+  );
 
   // Switching modes can remove the tool whose panel is open — leaving a
   // situations panel on screen in vehicles mode with no button to close it.
@@ -74,10 +85,7 @@ export const RightMenu = ({
   // lint error.
   if (mode !== prevMode) {
     setPrevMode(mode);
-    if (
-      activeContent !== null &&
-      !rightRailTools(mode).includes(activeContent)
-    ) {
+    if (activeContent !== null && !tools.includes(activeContent)) {
       setActiveContent(null);
     }
   }
@@ -111,6 +119,9 @@ export const RightMenu = ({
       }}
     >
       <ModeSwitch mode={mode} setMode={setMode} />
+      {replay && tools.includes("replay") && (
+        <ReplayPill replay={replay} onOpen={() => setActiveContent("replay")} />
+      )}
       <Box
         sx={{
           flex: "1 1 auto",
@@ -154,11 +165,13 @@ export const RightMenu = ({
               data={panelData}
               updateIntervals={updateIntervals}
               kiosk={kiosk}
+              replay={replay}
+              setReplay={setReplay}
             />
           </FloatingCard>
         )}
         <RightMenuButtons
-          mode={mode}
+          tools={tools}
           activeContent={activeContent}
           setActiveContent={setActiveContent}
         />
