@@ -11,6 +11,7 @@ import {
 import { VEHICLE_MODEL_MIN_ZOOM } from "../mapStyle.ts";
 import { SelectedVehicle } from "./VehicleMarkers.tsx";
 import { VehicleStore } from "./chasedVehicleStore.ts";
+import { feedNow } from "../../utils/feedClock.ts";
 
 /** How often the 2D ghost and its link are redrawn. The model moves every frame. */
 const SOURCE_INTERVAL_MS = 250;
@@ -79,7 +80,7 @@ export function ScheduleGhost({
     let lastWrite = -Infinity;
     const tick = () => {
       frame = requestAnimationFrame(tick);
-      const now = Date.now();
+      const now = feedNow();
       const distance = scheduledDistance(schedule.calls, now);
       if (distance === null) return;
       const ghost = pointAlong(schedule.route, distance);

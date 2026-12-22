@@ -56,3 +56,44 @@ export function subscriptionClientFor(config: Config): Client {
   }
   return client;
 }
+
+/**
+ * An endpoint as a WebSocket URL: a path, such as `/replay/subscriptions`
+ * behind the dev server's proxy, is taken on the page's own host.
+ */
+export function webSocketUrl(endpoint: string, base: string): string {
+  const url = new URL(endpoint, base);
+  if (url.protocol === "http:") url.protocol = "ws:";
+  if (url.protocol === "https:") url.protocol = "wss:";
+  return url.toString();
+}
+
+/**
+ * The client for siri-vm-replay, or null where no replay endpoint is
+ * configured. It does not retry by itself: graphql-ws would subscribe again
+ * with the payload it first sent, and so from the replay's start.
+ * `useVehiclePositionsData` subscribes again from where the replay has got to.
+ */
+export function replaySubscriptionClientFor(
+  config: Config,
+  base: string = globalThis.location?.href ?? "",
+): Client | null {
+  const endpoint = config["vehicle-replay-subscriptions-endpoint"];
+  if (!endpoint) return null;
+  const url = webSocketUrl(endpoint, base);
+  const clientName = config["vehicle-positions-et-client-name"];
+  const key = JSON.stringify(["replay", url, clientName]);
+  let client = clients.get(key);
+  if (!client) {
+    client = createClient({
+      url,
+      connectionParams: {
+        headers: { "Et-Client-Name": clientName },
+      },
+      keepAlive: KEEP_ALIVE_MS,
+      retryAttempts: 0,
+    });
+    clients.set(key, client);
+  }
+  return client;
+}

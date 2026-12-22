@@ -14,6 +14,8 @@ import {
 import { RenderQuality } from "../domain/renderQuality.ts";
 import { ViewDimension } from "../domain/viewDimension.ts";
 import { SituationsProvider } from "../situations/SituationsProvider.tsx";
+import { replayFromQueryParams } from "../domain/replay.ts";
+import { useReplayQueryParam } from "../hooks/useReplayQueryParam.ts";
 import {
   AppMode,
   isSituationsFeedEnabled,
@@ -22,6 +24,11 @@ import {
 
 function App() {
   const [currentFilter, setCurrentFilter] = useState<Filter | null>(null);
+  // `?replay=` is read on load; after that the replay tool sets it, and
+  // useReplayQueryParam writes it back, so the link says what is on screen.
+  const [replay, setReplay] = useState(() =>
+    replayFromQueryParams(new URLSearchParams(window.location.search)),
+  );
   const [mode, setMode] = useState<AppMode>("vehicles");
   const [viewDimension, setViewDimension] = useState<ViewDimension>("2d");
   const [quality, setQuality] = useState<RenderQuality>(initialRenderQuality);
@@ -44,11 +51,13 @@ function App() {
     currentFilter,
     mapViewOptions,
     isVehicleFeedEnabled(mode),
+    replay,
   );
   useFilterQueryParams(currentFilter, setCurrentFilter);
   useModeQueryParam(mode, setMode);
   useViewDimensionQueryParam(viewDimension, setViewDimension);
   useRenderQualityQueryParam(quality);
+  useReplayQueryParam(replay);
 
   return (
     // dvh, not vh: on a phone 100vh is the height with the URL bar hidden, so
@@ -84,6 +93,8 @@ function App() {
             currentFilter={currentFilter}
             mapViewOptions={mapViewOptions}
             setMapViewOptions={setMapViewOptions}
+            replay={replay}
+            setReplay={setReplay}
           />
         </SituationsProvider>
       </ThemeProvider>

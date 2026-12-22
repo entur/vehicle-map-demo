@@ -13,6 +13,8 @@ import { IntervalRecords } from "../../domain/updateIntervals.ts";
 import { AppMode } from "../../domain/appMode.ts";
 import { ViewDimension } from "../../domain/viewDimension.ts";
 import { RenderQuality } from "../../domain/renderQuality.ts";
+import { Replay } from "../../domain/replay.ts";
+import { ReplayPanel } from "../ReplayPanel.tsx";
 
 type DrawerContentProps = {
   mode: AppMode;
@@ -35,6 +37,8 @@ type DrawerContentProps = {
   data: VehicleUpdate[];
   updateIntervals: IntervalRecords;
   kiosk: KioskTool;
+  replay: Replay | null;
+  setReplay: (replay: Replay | null) => void;
 };
 
 export const DrawerContent = memo(function DrawerContent({
@@ -58,6 +62,8 @@ export const DrawerContent = memo(function DrawerContent({
   data,
   updateIntervals,
   kiosk,
+  replay,
+  setReplay,
 }: DrawerContentProps) {
   return (
     <>
@@ -98,6 +104,9 @@ export const DrawerContent = memo(function DrawerContent({
       )}
       {activeContent === "situations" && <SituationsPanel />}
       {activeContent === "situationStats" && <SituationStatsTables />}
+      {activeContent === "replay" && (
+        <ReplayPanel replay={replay} setReplay={setReplay} />
+      )}
       {activeContent === "kiosk" && (
         <KioskPanel {...kiosk} quality={quality} setQuality={setQuality} />
       )}
