@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { Box, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { NationalSituation, TranslatedString } from "../../types.ts";
@@ -6,8 +7,9 @@ import { describeMistype, mistypedRefsOf } from "../../domain/journeyRef.ts";
 import { affectsShape } from "../../domain/situationStats.ts";
 import { formatValidity } from "../SelectedVehiclePanel/situationValidity.ts";
 import { decodePolyline } from "../../utils/decodePolyline.ts";
+import { Timestamp } from "../Timestamp.tsx";
 
-function Field({ label, value }: { label: string; value: string | null }) {
+function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
     <Box sx={{ display: "flex", gap: 1, fontSize: 11 }}>
       <span
@@ -318,10 +320,32 @@ export function SituationDetail({
           label="planned"
           value={situation.planned === null ? null : String(situation.planned)}
         />
-        <Field label="creationTime" value={situation.creationTime} />
-        <Field label="versionedAtTime" value={situation.versionedAtTime} />
-        <Field label="lastUpdated" value={situation.lastUpdated} />
-        <Field label="expiration" value={situation.expiration} />
+        <Field
+          label="creationTime"
+          value={
+            situation.creationTime && <Timestamp iso={situation.creationTime} />
+          }
+        />
+        <Field
+          label="versionedAtTime"
+          value={
+            situation.versionedAtTime && (
+              <Timestamp iso={situation.versionedAtTime} />
+            )
+          }
+        />
+        <Field
+          label="lastUpdated"
+          value={
+            situation.lastUpdated && <Timestamp iso={situation.lastUpdated} />
+          }
+        />
+        <Field
+          label="expiration"
+          value={
+            situation.expiration && <Timestamp iso={situation.expiration} />
+          }
+        />
         <Field
           label="openEnded"
           value={
