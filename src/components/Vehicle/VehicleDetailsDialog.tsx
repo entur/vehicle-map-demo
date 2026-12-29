@@ -16,6 +16,7 @@ import { VehicleUpdateComplete } from "../../types";
 import redlightIcon from "../../static/images/redLight.png";
 import greenlightIcon from "../../static/images/greenLight.png";
 import Tooltip from "@mui/material/Tooltip";
+import { Timestamp } from "../Timestamp.tsx";
 
 type VehicleDetailsDialogProps = {
   open: boolean;
@@ -192,12 +193,12 @@ export function VehicleDetailsDialog({
             />
             <DataRow
               label="Last Updated"
-              value={vehicleData.lastUpdated}
+              value={<Timestamp iso={vehicleData.lastUpdated} />}
               rawValue={vehicleData.lastUpdated}
             />
             <DataRow
               label="Expiration"
-              value={vehicleData.expiration}
+              value={<Timestamp iso={vehicleData.expiration} />}
               rawValue={vehicleData.expiration}
             />
             <DataRow
