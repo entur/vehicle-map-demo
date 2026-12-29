@@ -163,6 +163,7 @@ const KNOWN_CONTENT_TYPES: RightContentType[] = [
   "situations",
   "situationStats",
   "kiosk",
+  "replay",
 ];
 
 describe("rightRailTools", () => {
@@ -195,6 +196,19 @@ describe("rightRailTools", () => {
   it("offers statistics in vehicles mode only", () => {
     expect(rightRailTools("vehicles")).toContain("statistics");
     expect(rightRailTools("situations")).not.toContain("statistics");
+  });
+
+  it("offers replay in vehicles mode, where a replay endpoint is configured", () => {
+    expect(rightRailTools("vehicles", true)).toEqual([
+      "layers",
+      "filtering",
+      "info",
+      "stoplight",
+      "statistics",
+      "replay",
+      "kiosk",
+    ]);
+    expect(rightRailTools("situations", true)).not.toContain("replay");
   });
 
   it("offers the kiosk in both modes, in the default width", () => {

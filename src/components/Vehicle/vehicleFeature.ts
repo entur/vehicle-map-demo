@@ -2,6 +2,7 @@ import type { Feature, Point } from "geojson";
 import { VehicleModeEnumeration, VehicleUpdate } from "../../types.ts";
 import { normaliseBearing } from "../../domain/vehicleFootprint.ts";
 import { labelColoursFor } from "../../domain/vehiclePaint.ts";
+import { feedNow } from "../../utils/feedClock.ts";
 
 export type SelectedVehicleProperties = {
   id: string;
@@ -32,7 +33,7 @@ export const createVehicleFeature = (
   isFollowed: boolean,
 ): Feature<Point, SelectedVehicleProperties> => {
   const lastUpdateTimestamp = Date.parse(vehicle.lastUpdated);
-  const updateInterval = Date.now() - lastUpdateTimestamp;
+  const updateInterval = feedNow() - lastUpdateTimestamp;
   const labelColours = labelColoursFor(vehicle.line);
   return {
     type: "Feature",

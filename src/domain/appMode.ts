@@ -182,13 +182,29 @@ export const otherMode = (mode: AppMode): AppMode =>
 
 /** The right-rail tools available in each mode, in display order. */
 const RIGHT_RAIL_TOOLS: Record<AppMode, RightContentType[]> = {
-  vehicles: ["layers", "filtering", "info", "stoplight", "statistics", "kiosk"],
+  vehicles: [
+    "layers",
+    "filtering",
+    "info",
+    "stoplight",
+    "statistics",
+    "replay",
+    "kiosk",
+  ],
   situations: ["layers", "filtering", "situations", "situationStats", "kiosk"],
 };
 
-/** The right-rail tools available in `mode`, in the order they render. */
-export function rightRailTools(mode: AppMode): RightContentType[] {
-  return RIGHT_RAIL_TOOLS[mode];
+/**
+ * The right-rail tools available in `mode`, in the order they render. Replay
+ * only where a replay endpoint is configured.
+ */
+export function rightRailTools(
+  mode: AppMode,
+  replayAvailable = false,
+): RightContentType[] {
+  return RIGHT_RAIL_TOOLS[mode].filter(
+    (tool) => tool !== "replay" || replayAvailable,
+  );
 }
 
 /**

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { VehicleUpdate } from "../types.ts";
 import { IntervalRecords, recordReports } from "../domain/updateIntervals.ts";
+import { feedNow } from "../utils/feedClock.ts";
 
 /**
  * Watches every vehicle frame, whether or not the statistics panel is open,
@@ -11,7 +12,7 @@ import { IntervalRecords, recordReports } from "../domain/updateIntervals.ts";
 export function useUpdateIntervals(data: VehicleUpdate[]): IntervalRecords {
   const [records] = useState<IntervalRecords>(() => new Map());
   useEffect(() => {
-    recordReports(records, data, Date.now());
+    recordReports(records, data, feedNow());
   }, [records, data]);
   return records;
 }

@@ -17,6 +17,16 @@ The app does **not** use Vite env vars for endpoints. Instead, `src/main.tsx` fe
 
 When introducing a new config key, update the `Config` interface in `ConfigContext.ts` and every `config-*.json` in `.github/environments/`; a local `public/bootstrap.json` picks it up by being copied again.
 
+## Replay (`?replay=`)
+
+`?replay=<time>&speed=<n>` swaps the live vehicle subscription for yggdrasil's siri-vm-replay, which takes the live query with `from` and `speed` added (`replayQuery` beside `subscriptionQuery` in `useVehiclePositionsData`; both share `VEHICLE_FIELDS`, so a field added to one is in both — and must exist in siri-vm-replay's schema too). The endpoints are `vehicle-replay-subscriptions-endpoint` and `vehicle-replay-graphql-endpoint` (for the list of days), empty in every deployed environment for now, which hides the Replay tool; locally the Vite proxy serves `/replay` (README). See `src/domain/replay.ts`.
+
+- **`App` owns the replay** (`Replay | null`), read from `?replay=&speed=` on load and written back by `useReplayQueryParam`, so the link always says what is on screen. The Replay tool (`ReplayPanel`) and the pill under the mode switch (`ReplayPill`) set it. Every move — day, slider, jump, speed — is a new `Replay`, which empties the vehicle cache and subscribes from the new moment; a change of speed starts from `replayNow()`, where the replay has got to.
+
+- **Anything that compares a vehicle's `lastUpdated` with now reads `feedNow()` (`src/utils/feedClock.ts`), never `Date.now()`.** In a replay the feed clock is the replay time, taken from each frame's `extensions.replayTime` and run on at the replay's speed; live it is the wall clock. The vehicle TTL, the update-interval markers, the update statistics and the schedule ghost read it. A `Date.now()` there makes every replayed vehicle hours old: the TTL removes it on arrival.
+- **A replay is reopened from where it has got to, not from `from`.** The subscription reopens on every pan and filter change, as the live one does; the replay's reopens with `from` set to the feed clock. The replay client has graphql-ws retries off for the same reason (a retry resends the first payload, from the start); `keepSubscribed` reopens it instead.
+- The vehicle cache is emptied when the source changes (live ↔ replay, or another replay), not on reopening.
+
 ## Data flow
 
 1. `App` holds three pieces of state: `mode: AppMode`, `currentFilter: Filter | null` and `mapViewOptions`. Mode decides which of the two GraphQL subscriptions is open (see `src/domain/appMode.ts`) and is synced to the URL as `?mode=` by `useModeQueryParam`, independently of `useFilterQueryParams`.
